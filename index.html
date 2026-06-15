@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>KenyaTrack | Satellite Surveillance – Live Movements with Stopovers</title>
+    <!-- Leaflet CSS + JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            background: #0a0f1c;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .dashboard {
+            max-width: 1500px;
+            margin: 0 auto;
+        }
+
+        /* header glass effect */
+        .track-header {
+            background: rgba(10, 20, 30, 0.85);
+            backdrop-filter: blur(12px);
+            border-radius: 2rem;
+            padding: 1rem 2rem;
+            margin-bottom: 1.8rem;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            border: 1px solid rgba(255, 140, 50, 0.4);
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+        }
+
+        .title-section h1 {
+            font-size: 1.7rem;
+            background: linear-gradient(135deg, #FFE6B0, #FF9F4A);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            font-weight: 700;
+        }
+
+        .title-section p {
+            color: #94a3b8;
+            font-size: 0.75rem;
+        }
+
+        .kenya-badge {
+            background: #1e3a2f;
+            padding: 5px 16px;
+            border-radius: 40px;
+            color: #b9f6ca;
+            font-weight: 500;
+            font-size: 0.8rem;
+        }
+
+        .phone-panel {
+            display: flex;
+            gap: 12px;
+            background: #00000066;
+            padding: 5px 16px;
+            border-radius: 60px;
+            align-items: center;
+        }
+
+        .phone-panel input {
+            background: #f1f5f9;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 50px;
+            width: 240px;
+            font-weight: 500;
+            outline: none;
+        }
+
+        .track-btn {
+            background: #f97316;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 40px;
+            font-weight: bold;
+            color: white;
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            box-shadow: 0 4px 12px #f9731680;
+        }
+
+        .track-btn:hover {
+            background: #ea580c;
+            transform: scale(1.02);
+        }
+
+        /* main grid */
+        .tracking-grid {
+            display: grid;
+            grid-template-columns: 1fr 380px;
+            gap: 24px;
+        }
+
+        .map-card {
+            background: #000;
+            border-radius: 28px;
+            overflow: hidden;
+            border: 1px solid #334155;
+            box-shadow: 0 20px 30px -12px black;
+        }
+
+        #satelliteMap {
+            height: 560px;
+            width: 100%;
+            background: #10141e;
+        }
+
+        .info-panel {
+            background: rgba(15, 23, 42, 0.92);
+            backdrop-filter: blur(16px);
+            border-radius: 28px;
+            padding: 1.2rem;
+            border: 1px solid rgba(255, 140, 66, 0.35);
+            display: flex;
+            flex-direction: column;
+            gap: 1.2rem;
+        }
+
+        .live-status {
+            background: #00000066;
+            border-radius: 24px;
+            padding: 1rem;
+            color: #e2e8f0;
+        }
+
+        .live-status h3 {
+            color: #ffb347;
+            font-size: 1rem;
+            margin-bottom: 12px;
+            display: flex;
+            gap: 8px;
+        }
+
+        .status-badge {
+            background: #16a34a;
+            border-radius: 30px;
+            padding: 2px 12px;
+            font-size: 0.7rem;
+            font-weight: bold;
+        }
+
+        .status-badge.stopped {
+            background: #dc2626;
+        }
+
+        .loc-detail {
+            display: flex;
+            justify-content: space-between;
+            margin: 10px 0;
+            font-size: 0.85rem;
+        }
+
+        .metrics {
+            display: flex;
+            gap: 16px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+
+        .metric {
+            background: #1e293b;
+            padding: 4px 12px;
+            border-radius: 30px;
+            font-size: 0.7rem;
+        }
+
+        .stopover-timeline {
+            background: #0f172a;
+            border-radius: 24px;
+            padding: 14px;
+            max-height: 310px;
+            overflow-y: auto;
+        }
+
+        .stopover-list {
+            list-style: none;
+            margin-top: 8px;
+        }
+
+        .stopover-list li {
+            background: #1e293b;
+            margin: 8px 0;
+            padding: 10px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            border-left: 4px solid #f97316;
+            color: #cbd5e1;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .ctrl-buttons {
+            display: flex;
+            gap: 12px;
+            margin-top: 8px;
+        }
+
+        .ctrl-btn {
+            background: #334155;
+            border: none;
+            padding: 8px 18px;
+            border-radius: 40px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 0.75rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .disclaimer {
+            font-size: 0.65rem;
+            text-align: center;
+            margin-top: 20px;
+            color: #5b6e8c;
+            background: #00000040;
+            border-radius: 30px;
+            padding: 8px;
+        }
+
+        @media (max-width: 850px) {
+            .tracking-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .pulse-marker {
+            filter: drop-shadow(0 0 6px #f97316);
+        }
+    </style>
+</head>
+<body>
+<div class="dashboard">
+    <div class="track-header">
+        <div class="title-section">
+            <h1><i class="fas fa-satellite"></i> KenyaTrack · Satellite Overwatch</h1>
+            <p>Real-time geospatial tracking | Kitengela ↔ Syokimau corridor | High-res satellite + roads overlay</p>
+        </div>
+        <div class="kenya-badge">
+            <i class="fas fa-eye"></i> LIVE SURVEILLANCE MODE
+        </div>
+        <div class="phone-panel">
+            <i class="fas fa-phone-alt" style="color:#facc15;"></i>
+            <input type="text" id="phoneNumber" placeholder="e.g., 0712 345 678" value="+254 722 456 789">
+            <button id="trackBtn" class="track-btn"><i class="fas fa-location-dot"></i> Track</button>
+        </div>
+    </div>
+
+    <div class="tracking-grid">
+        <div class="map-card">
+            <div id="satelliteMap"></div>
+        </div>
+        <div class="info-panel">
+            <div class="live-status">
+                <h3><i class="fas fa-satellite-dish"></i> LIVE TRACKING FEED 
+                    <span id="motionBadge" class="status-badge">● MOVING</span>
+                </h3>
+                <div><strong><i class="fas fa-user-secret"></i> Target:</strong> <span id="displayPhone">+254 722 456 789</span></div>
+                <div class="loc-detail"><span><i class="fas fa-map-marker-alt"></i> Current location:</span> <strong id="currentLocName" style="color:#ffb347;">Kitengela Town</strong></div>
+                <div class="loc-detail"><span><i class="fas fa-clock"></i> Last update:</span> <strong id="timestamp">--:--:--</strong></div>
+                <div class="metrics">
+                    <span class="metric"><i class="fas fa-tachometer-alt"></i> Speed: <span id="speedVal">0</span> km/h</span>
+                    <span class="metric"><i class="fas fa-hourglass-half"></i> Stopovers: <span id="stopoverCount">0</span> visited</span>
+                </div>
+                <div class="ctrl-buttons">
+                    <button id="pauseBtn" class="ctrl-btn"><i class="fas fa-pause"></i> Pause</button>
+                    <button id="resetBtn" class="ctrl-btn"><i class="fas fa-undo-alt"></i> Restart journey</button>
+                </div>
+            </div>
+            <div class="stopover-timeline">
+                <h4 style="color:#ffb347; margin-bottom: 4px;"><i class="fas fa-coffee"></i> Stopover log & activities</h4>
+                <ul class="stopover-list" id="stopoverLog">
+                    <li><i class="fas fa-satellite"></i> Satellite imagery active — tracking with stopovers</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="disclaimer">
+        <i class="fas fa-globe-africa"></i> High-res satellite layer + road overlay (Esri World Imagery + CartoDB Positron labels). Simulated movement with realistic stopovers (supermarket, fuel station, friend's visit). Times in UTC+3 (Nairobi).
+    </div>
+</div>
+
+<script>
+    // ============================================================
+    // SATELLITE MAP WITH VISIBLE BUILDINGS & ROADS (Two layers)
+    // - Base: Esri World Imagery (satellite, 0.5m resolution)
+    // - Overlay: CartoDB Voyager (transparent roads, labels, buildings)
+    // ============================================================
+
+    // Define route nodes (with creative stopovers)
+    const routeNodes = [
+        { lat: -1.4528, lng: 36.9927, name: "Kitengela Town", stopover: null },
+        { lat: -1.4380, lng: 36.9855, name: "Kitengela Stage", stopover: null },
+        { lat: -1.4240, lng: 36.9790, name: "Naivas Supermarket", stopover: { type: "shopping", durationSec: 28, activity: "🛒 Bought groceries & airtime" } },
+        { lat: -1.4100, lng: 36.9705, name: "TotalEnergies Petrol Station", stopover: { type: "refuel", durationSec: 22, activity: "⛽ Filled fuel, bought snacks" } },
+        { lat: -1.3900, lng: 36.9592, name: "Athi River Market", stopover: { type: "market", durationSec: 35, activity: "🥬 Bought fresh vegetables and fruits" } },
+        { lat: -1.3720, lng: 36.9480, name: "Mlolongo Shopping Centre", stopover: { type: "errand", durationSec: 25, activity: "📱 Withdrew cash, quick call" } },
+        { lat: -1.3540, lng: 36.9395, name: "Syokimau Junction", stopover: null },
+        { lat: -1.3370, lng: 36.9340, name: "Friend's Place (Syokimau)", stopover: { type: "visit", durationSec: 45, activity: "🏠 Visited friend, short chat" } },
+        { lat: -1.3345, lng: 36.9331, name: "Syokimau Railway Station", stopover: null }
+    ];
+    
+    // Calculate distances and total route length
+    let cumulativeDist = [0];
+    let totalDistance = 0;
+    for (let i = 0; i < routeNodes.length - 1; i++) {
+        const p1 = L.latLng(routeNodes[i].lat, routeNodes[i].lng);
+        const p2 = L.latLng(routeNodes[i+1].lat, routeNodes[i+1].lng);
+        const segDist = p1.distanceTo(p2);
+        totalDistance += segDist;
+        cumulativeDist.push(totalDistance);
+    }
+    const TOTAL_KM = (totalDistance / 1000).toFixed(1);
+    const AVG_SPEED_KPH = 46;
+    const ONE_WAY_SEC = (totalDistance / 1000) / AVG_SPEED_KPH * 3600;
+    const ONE_WAY_MS = ONE_WAY_SEC * 1000;
+    
+    // Helper: get interpolated lat,lng based on distance progress (0..1 along forward route)
+    function getPositionAtProgress(progress) {
+        if (progress <= 0) return { lat: routeNodes[0].lat, lng: routeNodes[0].lng, name: routeNodes[0].name };
+        if (progress >= 1) return { lat: routeNodes[routeNodes.length-1].lat, lng: routeNodes[routeNodes.length-1].lng, name: routeNodes[routeNodes.length-1].name };
+        const targetDist = progress * totalDistance;
+        let idx = 0;
+        for (let i = 0; i < cumulativeDist.length - 1; i++) {
+            if (targetDist >= cumulativeDist[i] && targetDist <= cumulativeDist[i+1]) {
+                idx = i;
+                break;
+            }
+        }
+        const startDist = cumulativeDist[idx];
+        const endDist = cumulativeDist[idx+1];
+        const segLen = endDist - startDist;
+        const t = (targetDist - startDist) / segLen;
+        const from = routeNodes[idx];
+        const to = routeNodes[idx+1];
+        const lat = from.lat + (to.lat - from.lat) * t;
+        const lng = from.lng + (to.lng - from.lng) * t;
+        let placeName = from.name;
+        if (t > 0.5) placeName = to.name;
+        else placeName = `${from.name}`;
+        return { lat, lng, name: placeName, fromNode: from, toNode: to, progressInSegment: t };
+    }
+    
+    // find nearest stopover node based on absolute progress
+    function getStopoverAtProgress(progress) {
+        for (let i = 0; i < routeNodes.length; i++) {
+            const nodeProgress = cumulativeDist[i] / totalDistance;
+            if (Math.abs(progress - nodeProgress) < 0.008 && routeNodes[i].stopover) {
+                return { stopover: routeNodes[i].stopover, node: routeNodes[i], progress: nodeProgress };
+            }
+        }
+        return null;
+    }
+    
+    // --------------------- SIMULATION STATE -------------------------
+    let map, routePolyline, movingMarker, startMarker, endMarker;
+    let isActive = true;
+    let isStopoverActive = false;
+    let stopoverEndTime = null;
+    let currentDirection = 1;       // 1 = Kitengela -> Syokimau, -1 = reverse
+    let currentProgress = 0.0;
+    let cycleStartTime = null;
+    let visitedStopovers = new Set();
+    let stopoverCount = 0;
+    let simulationInterval = null;
+    let currentPhone = "+254 722 456 789";
+    
+    let stopoverEvents = [];
+    
+    // DOM elements
+    const displayPhoneSpan = document.getElementById('displayPhone');
+    const currentLocSpan = document.getElementById('currentLocName');
+    const timestampSpan = document.getElementById('timestamp');
+    const speedSpan = document.getElementById('speedVal');
+    const stopoverCountSpan = document.getElementById('stopoverCount');
+    const motionBadge = document.getElementById('motionBadge');
+    const stopoverLogList = document.getElementById('stopoverLog');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const trackPhoneBtn = document.getElementById('trackBtn');
+    const phoneInput = document.getElementById('phoneNumber');
+    
+    function addStopoverLog(activityMsg, locationName) {
+        const now = new Date();
+        const kenyaTime = new Date(now.getTime() + (3*60*60*1000));
+        const timeStr = kenyaTime.toLocaleTimeString('en-KE', { hour12: false, hour:'2-digit', minute:'2-digit', second:'2-digit' });
+        const logEntry = `[${timeStr}] 📍 ${locationName} — ${activityMsg}`;
+        stopoverEvents.unshift(logEntry);
+        if (stopoverEvents.length > 12) stopoverEvents.pop();
+        stopoverLogList.innerHTML = stopoverEvents.map(ev => `<li><i class="fas fa-mug-hot"></i> ${ev}</li>`).join('');
+        if (stopoverEvents.length === 0) stopoverLogList.innerHTML = '<li>No stopovers yet</li>';
+    }
+    
+    function updateUIAfterMovement(speedKmph = 0, isMoving = true) {
+        if (!isMoving || isStopoverActive) {
+            speedSpan.innerText = "0";
+            motionBadge.innerText = "⏹️ STOPPED";
+            motionBadge.classList.add('stopped');
+        } else {
+            speedSpan.innerText = Math.floor(speedKmph);
+            motionBadge.innerText = "● MOVING";
+            motionBadge.classList.remove('stopped');
+        }
+        const now = new Date();
+        const kenyaTime = new Date(now.getTime() + (3*60*60*1000));
+        timestampSpan.innerText = kenyaTime.toLocaleTimeString('en-KE', { hour12: false });
+    }
+    
+    function updateMarkerAndLocation(progress) {
+        if (!movingMarker) return;
+        const point = getPositionAtProgress(progress);
+        movingMarker.setLatLng([point.lat, point.lng]);
+        currentLocSpan.innerText = point.name;
+    }
+    
+    function checkAndTriggerStopover(progress, direction) {
+        if (!isActive) return false;
+        if (isStopoverActive) return true;
+        const stopoverInfo = getStopoverAtProgress(progress);
+        if (stopoverInfo && stopoverInfo.stopover) {
+            const key = `${direction}_${stopoverInfo.node.name}`;
+            if (!visitedStopovers.has(key)) {
+                visitedStopovers.add(key);
+                stopoverCount++;
+                stopoverCountSpan.innerText = stopoverCount;
+                isStopoverActive = true;
+                const durationMs = stopoverInfo.stopover.durationSec * 1000;
+                stopoverEndTime = Date.now() + durationMs;
+                addStopoverLog(stopoverInfo.stopover.activity, stopoverInfo.node.name);
+                updateUIAfterMovement(0, false);
+                motionBadge.innerText = "⏸️ STOPOVER";
+                motionBadge.classList.add('stopped');
+                if (simulationInterval) clearInterval(simulationInterval);
+                simulationInterval = null;
+                setTimeout(() => {
+                    if (isStopoverActive) {
+                        isStopoverActive = false;
+                        if (isActive) {
+                            if (currentDirection === 1) {
+                                let offsetMs = currentProgress * ONE_WAY_MS;
+                                cycleStartTime = Date.now() - offsetMs;
+                            } else {
+                                let offsetMs = (1 - currentProgress) * ONE_WAY_MS;
+                                cycleStartTime = Date.now() - offsetMs;
+                            }
+                            startTimerBasedSimulation();
+                            updateUIAfterMovement(AVG_SPEED_KPH, true);
+                        }
+                    }
+                }, durationMs);
+                return true;
+            }
+        }
+        return false;
+    }
+    
+    function updateMovementByTime() {
+        if (!isActive || isStopoverActive || !cycleStartTime) return;
+        const now = Date.now();
+        let elapsedMs = now - cycleStartTime;
+        let newProgress;
+        if (currentDirection === 1) {
+            newProgress = elapsedMs / ONE_WAY_MS;
+            if (newProgress >= 1.0) {
+                newProgress = 1.0;
+                currentProgress = 1.0;
+                updateMarkerAndLocation(1.0);
+                addStopoverLog("🚩 Arrived at Syokimau, turning around", "Syokimau Railway Station");
+                currentDirection = -1;
+                currentProgress = 1.0;
+                visitedStopovers.clear();
+                cycleStartTime = Date.now();
+                updateMarkerAndLocation(1.0);
+                checkAndTriggerStopover(1.0, currentDirection);
+                return;
+            } else {
+                currentProgress = newProgress;
+            }
+        } else {
+            newProgress = 1.0 - (elapsedMs / ONE_WAY_MS);
+            if (newProgress <= 0.0) {
+                currentProgress = 0.0;
+                updateMarkerAndLocation(0.0);
+                addStopoverLog("🏁 Arrived back at Kitengela, restarting journey", "Kitengela Town");
+                currentDirection = 1;
+                currentProgress = 0.0;
+                visitedStopovers.clear();
+                cycleStartTime = Date.now();
+                updateMarkerAndLocation(0.0);
+                checkAndTriggerStopover(0.0, currentDirection);
+                return;
+            } else {
+                currentProgress = newProgress;
+            }
+        }
+        updateMarkerAndLocation(currentProgress);
+        if (!isStopoverActive) {
+            const stopoverTriggered = checkAndTriggerStopover(currentProgress, currentDirection);
+            if (stopoverTriggered) {
+                if (simulationInterval) {
+                    clearInterval(simulationInterval);
+                    simulationInterval = null;
+                }
+                return;
+            }
+        }
+        updateUIAfterMovement(AVG_SPEED_KPH, !isStopoverActive);
+    }
+    
+    function startTimerBasedSimulation() {
+        if (simulationInterval) clearInterval(simulationInterval);
+        simulationInterval = setInterval(() => {
+            updateMovementByTime();
+        }, 1500);
+        isActive = true;
+    }
+    
+    function pauseSimulation() {
+        if (!isActive) return;
+        isActive = false;
+        if (simulationInterval) {
+            clearInterval(simulationInterval);
+            simulationInterval = null;
+        }
+        motionBadge.innerText = "⏸️ PAUSED";
+        motionBadge.classList.add('stopped');
+        addStopoverLog("⏸️ Tracking paused manually", "System");
+    }
+    
+    function resumeSimulation() {
+        if (isActive) return;
+        if (isStopoverActive) return;
+        if (currentDirection === 1) {
+            let offsetMs = currentProgress * ONE_WAY_MS;
+            cycleStartTime = Date.now() - offsetMs;
+        } else {
+            let offsetMs = (1 - currentProgress) * ONE_WAY_MS;
+            cycleStartTime = Date.now() - offsetMs;
+        }
+        startTimerBasedSimulation();
+        isActive = true;
+        updateUIAfterMovement(AVG_SPEED_KPH, true);
+        motionBadge.innerText = "● MOVING";
+        motionBadge.classList.remove('stopped');
+    }
+    
+    function resetFullJourney() {
+        isStopoverActive = false;
+        if (simulationInterval) clearInterval(simulationInterval);
+        isActive = true;
+        currentDirection = 1;
+        currentProgress = 0.0;
+        visitedStopovers.clear();
+        stopoverCount = 0;
+        stopoverCountSpan.innerText = "0";
+        stopoverEvents = [];
+        stopoverLogList.innerHTML = '<li><i class="fas fa-satellite"></i> Journey restarted — stopovers will appear on satellite map</li>';
+        updateMarkerAndLocation(0);
+        cycleStartTime = Date.now();
+        startTimerBasedSimulation();
+        updateUIAfterMovement(AVG_SPEED_KPH, true);
+        addStopoverLog("🔄 Trip reset — fresh start from Kitengela", "Kitengela Town");
+    }
+    
+    function setNewPhoneTracking() {
+        let newPhone = phoneInput.value.trim();
+        if (newPhone === "") newPhone = "+254 722 456 789";
+        currentPhone = newPhone;
+        displayPhoneSpan.innerText = currentPhone;
+        resetFullJourney();
+        addStopoverLog(`📞 New target: ${currentPhone} — satellite tracking activated`, "System");
+    }
+    
+    // ================= SATELLITE MAP INIT ===================
+    function initSatelliteMap() {
+        // Base: Esri World Imagery (high-res satellite with buildings visible)
+        const esriSatellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
+            maxZoom: 19,
+            subdomains: [],
+            errorTileUrl: ''
+        });
+        
+        // Overlay: CartoDB Positron (only roads, labels, building outlines, transparent background)
+        // We'll use "Positron only labels" but we can set opacity to 0.4 to see roads clearly over satellite
+        const roadsOverlay = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; CartoDB',
+            subdomains: 'abcd',
+            maxZoom: 19,
+            opacity: 0.75,
+            zIndex: 1000
+        });
+        
+        // Additionally, add subtle building outlines from another transparent layer? Better use Positron labels only.
+        map = L.map('satelliteMap', {
+            layers: [esriSatellite, roadsOverlay],
+            zoomControl: true
+        }).setView([-1.393, 36.965], 13);
+        
+        // Add scale bar
+        L.control.scale({ metric: true, imperial: false, position: 'bottomleft' }).addTo(map);
+        
+        // Draw route polyline
+        const latlngs = routeNodes.map(n => [n.lat, n.lng]);
+        routePolyline = L.polyline(latlngs, { color: '#ffaa44', weight: 5, opacity: 0.9, dashArray: '6, 8', lineCap: 'round' }).addTo(map);
+        
+        // Start/end markers with custom icons
+        const startIcon = L.divIcon({ html: '<i class="fas fa-home" style="font-size:24px;color:#4ade80; text-shadow: 0 0 3px black;"></i>', iconSize: [24,24], className: 'pulse-marker' });
+        const endIcon = L.divIcon({ html: '<i class="fas fa-train" style="font-size:26px;color:#ffaa44; text-shadow: 0 0 2px black;"></i>', iconSize: [26,26] });
+        startMarker = L.marker([routeNodes[0].lat, routeNodes[0].lng], { icon: startIcon }).addTo(map).bindPopup("<b>Kitengela Start Point</b><br>Departure location");
+        endMarker = L.marker([routeNodes[routeNodes.length-1].lat, routeNodes[routeNodes.length-1].lng], { icon: endIcon }).addTo(map).bindPopup("<b>Syokimau Station</b><br>Terminal");
+        
+        // Moving marker with pulsing visual
+        const movingIcon = L.divIcon({
+            html: '<div style="background:#f97316; border-radius:50%; width:34px; height:34px; display:flex; align-items:center; justify-content:center; border:3px solid white; box-shadow:0 0 0 5px rgba(249,115,22,0.6);"><i class="fas fa-person-walking" style="color:white; font-size:16px;"></i></div>',
+            iconSize: [34,34],
+            className: 'moving-marker'
+        });
+        movingMarker = L.marker([routeNodes[0].lat, routeNodes[0].lng], { icon: movingIcon }).addTo(map).bindPopup("<b>Live Target</b><br>Satellite track active");
+        
+        // Add stopover POI markers (visible on map)
+        routeNodes.forEach(node => {
+            if (node.stopover) {
+                const poiIcon = L.divIcon({ html: '<i class="fas fa-location-dot" style="color:#ffcc00; font-size:20px; text-shadow:0 0 3px black;"></i>', iconSize: [20,20] });
+                L.marker([node.lat, node.lng], { icon: poiIcon }).addTo(map).bindPopup(`<b>${node.name}</b><br>${node.stopover.activity}`);
+            }
+        });
+        
+        map.fitBounds(routePolyline.getBounds().pad(0.15));
+    }
+    
+    // event binding
+    window.addEventListener('load', () => {
+        initSatelliteMap();
+        resetFullJourney();
+        trackPhoneBtn.addEventListener('click', setNewPhoneTracking);
+        pauseBtn.addEventListener('click', () => {
+            if (isActive && !isStopoverActive) pauseSimulation();
+            else if (!isActive) resumeSimulation();
+        });
+        resetBtn.addEventListener('click', resetFullJourney);
+        displayPhoneSpan.innerText = currentPhone;
+    });
+</script>
+</body>
+</html>
